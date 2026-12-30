@@ -93,8 +93,6 @@ def _create_cc_toolchain_info(
         allowlist_for_layering_check,
         build_info_files,
         objcopy_files,
-        aggregate_ddi,
-        generate_modmap,
         grep_includes_execution_platform = None,
         disallowed_copts_infos = [],
         extra_cpp_configuration = None):
@@ -121,7 +119,6 @@ def _create_cc_toolchain_info(
         strip_executable = strip_executable,
         ld_executable = ld_executable,
         gcov_executable = gcov_executable,
-        generate_modmap = generate_modmap,
         _as_files = as_files,
         _ar_files = ar_files,
         _strip_files = strip_files,
@@ -162,7 +159,6 @@ def _create_cc_toolchain_info(
         _allowlist_for_layering_check = allowlist_for_layering_check,
         _cc_info = cc_info,
         _objcopy_files = objcopy_files,
-        _aggregate_ddi = aggregate_ddi,
         _extra_allowlisted_feature_layering_check_macros =
             extra_cpp_configuration.extra_allowlisted_feature_layering_check_macros() if extra_cpp_configuration else [],
         _force_layering_check_features =
@@ -212,7 +208,6 @@ CcToolchainInfo, _ = provider(
         "strip_executable": "The path to the strip binary.",
         "ld_executable": "The path to the ld binary.",
         "gcov_executable": "The path to the gcov binary.",
-        "generate_modmap": "The path to the generate_modmap wrapper.",
         # Private fields used by Starlark.
         "_as_files": "INTERNAL API, DO NOT USE!",
         "_ar_files": "INTERNAL API, DO NOT USE!",
@@ -259,7 +254,6 @@ CcToolchainInfo, _ = provider(
         "_allowlist_for_layering_check": "INTERNAL API, DO NOT USE!",
         "_cc_info": "INTERNAL API, DO NOT USE!",
         "_objcopy_files": "INTERNAL API, DO NOT USE!",
-        "_aggregate_ddi": "INTERNAL API, DO NOT USE!",
         "_extra_allowlisted_feature_layering_check_macros": "INTERNAL API, DO NOT USE!",
         "_force_layering_check_features": "INTERNAL API, DO NOT USE!",
     },  # buildifier: disable=unsorted-dict-items

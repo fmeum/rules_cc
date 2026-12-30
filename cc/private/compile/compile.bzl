@@ -41,6 +41,7 @@ load(
     "get_module_map_name",
 )
 load("//cc/private:cc_internal.bzl", _cc_internal = "cc_internal")
+load("//cc/private:toolchain_types.bzl", "CPP_MODULES_TOOLS_TOOLCHAIN_TYPE")
 load("//cc/private/compile:cc_compilation_helper.bzl", "cc_compilation_helper", "dotd_files_enabled", "serialized_diagnostics_file_enabled", "use_dotd_file")
 load("//cc/private/compile:cc_compilation_outputs.bzl", "create_compilation_outputs_internal")
 load("//cc/private/compile:compile_action_templates.bzl", "create_compile_action_templates")
@@ -52,6 +53,7 @@ load(
     "setup_common_compile_build_variables",
 )
 load("//cc/private/compile:lto_compilation_context.bzl", "create_lto_compilation_context")
+load("//cc/private/modules_tools:find_cpp_modules_tools.bzl", "find_cpp_modules_tools")
 
 _VALID_CPP_SOURCE_TYPES = set([CPP_SOURCE_TYPE_SOURCE, CPP_SOURCE_TYPE_HEADER, CPP_SOURCE_TYPE_CLIF_INPUT_PROTO])
 
@@ -371,6 +373,7 @@ def compile(
         additional_include_scanning_roots = additional_include_scanning_roots,
         cc_compilation_context = cc_compilation_context,
         cc_toolchain = cc_toolchain,
+        cpp_modules_tools = find_cpp_modules_tools(ctx),
         compilation_unit_sources = compilation_unit_sources,
         module_interfaces_sources = module_interfaces_sources,
         configuration = ctx.configuration,
@@ -606,15 +609,11 @@ def _create_scan_deps_action(
 def _create_aggregate_ddi_action(
         *,
         actions,
-        cc_toolchain,
+        cpp_modules_tools,
         ddi_files,
         direct_module_files,
         transitive_modules_info_files,
         modules_info_file):
-    aggregate_ddi_tool = cc_toolchain._aggregate_ddi
-    if aggregate_ddi_tool == None:
-        fail("the 'aggregate_ddi' tool is not defined in the C++ toolchain")
-
     args = actions.args()
     args.add_all(ddi_files, before_each = "-d")
     args.add_all(direct_module_files, before_each = "-f")
@@ -624,24 +623,22 @@ def _create_aggregate_ddi_action(
         outputs = [modules_info_file],
         # direct_module_files are not read by the tool and would cause a dependency cycle if added to inputs.
         inputs = depset(ddi_files, transitive = [transitive_modules_info_files]),
-        executable = aggregate_ddi_tool,
+        executable = cpp_modules_tools.aggregate_ddi,
         arguments = [args],
         mnemonic = "CppAggregateDdi",
         progress_message = "Generating C++20 modules info %{output}",
-        toolchain = _starlark_cc_semantics.toolchain,
+        toolchain = CPP_MODULES_TOOLS_TOOLCHAIN_TYPE,
     )
 
 def _create_gen_modmap_action(
         *,
         actions,
         cc_toolchain,
+        cpp_modules_tools,
         ddi_file,
         modules_info_file,
         modmap_file,
         modmap_input_file):
-    gen_modmap_tool = cc_toolchain.generate_modmap
-    if gen_modmap_tool == None:
-        fail("the 'generate_modmap' tool is not defined in the C++ toolchain")
     args = actions.args()
     args.add(cc_toolchain.compiler)
     args.add(ddi_file)
@@ -650,12 +647,12 @@ def _create_gen_modmap_action(
     actions.run(
         outputs = [modmap_file, modmap_input_file],
         inputs = [ddi_file, modules_info_file],
-        executable = gen_modmap_tool,
+        executable = cpp_modules_tools.generate_modmap,
         arguments = [args],
         mnemonic = "CppGenModmap",
         progress_message = "Generating C++20 modules modmap %{output}",
         execution_requirements = {"internal-inline-outputs": modmap_input_file.path},
-        toolchain = _starlark_cc_semantics.toolchain,
+        toolchain = CPP_MODULES_TOOLS_TOOLCHAIN_TYPE,
     )
 
 # buildifier: disable=unused-variable
@@ -667,6 +664,7 @@ def _create_cc_compile_actions_with_cpp20_module_helper(
         additional_include_scanning_roots,
         cc_compilation_context,
         cc_toolchain,
+        cpp_modules_tools,
         compilation_unit_sources,
         module_interfaces_sources,
         configuration,
@@ -785,7 +783,7 @@ def _create_cc_compile_actions_with_cpp20_module_helper(
 
     _create_aggregate_ddi_action(
         actions = actions,
-        cc_toolchain = cc_toolchain,
+        cpp_modules_tools = cpp_modules_tools,
         ddi_files = source_to_ddi_file_map.values(),
         direct_module_files = direct_module_files,
         transitive_modules_info_files = cc_compilation_context._pic_modules_info_files if use_pic else cc_compilation_context._modules_info_files,
@@ -836,6 +834,7 @@ def _create_cc_compile_actions_with_cpp20_module_helper(
         _create_gen_modmap_action(
             actions = actions,
             cc_toolchain = cc_toolchain,
+            cpp_modules_tools = cpp_modules_tools,
             ddi_file = source_to_ddi_file_map[source_artifact],
             modules_info_file = modules_info_file,
             modmap_file = modmap_file,
@@ -991,6 +990,7 @@ def _create_cc_compile_actions_with_cpp20_module_helper(
             _create_gen_modmap_action(
                 actions = actions,
                 cc_toolchain = cc_toolchain,
+                cpp_modules_tools = cpp_modules_tools,
                 ddi_file = ddi_file,
                 modules_info_file = modules_info_file,
                 modmap_file = modmap_file,
@@ -1040,6 +1040,7 @@ def _create_cc_compile_actions_with_cpp20_module(
         additional_include_scanning_roots,
         cc_compilation_context,
         cc_toolchain,
+        cpp_modules_tools,
         compilation_unit_sources,
         module_interfaces_sources,
         configuration,
@@ -1079,6 +1080,7 @@ def _create_cc_compile_actions_with_cpp20_module(
             additional_include_scanning_roots = additional_include_scanning_roots,
             cc_compilation_context = cc_compilation_context,
             cc_toolchain = cc_toolchain,
+            cpp_modules_tools = cpp_modules_tools,
             compilation_unit_sources = compilation_unit_sources,
             module_interfaces_sources = module_interfaces_sources,
             configuration = configuration,
@@ -1111,6 +1113,7 @@ def _create_cc_compile_actions(
         additional_include_scanning_roots,
         cc_compilation_context,
         cc_toolchain,
+        cpp_modules_tools,
         compilation_unit_sources,
         module_interfaces_sources,
         configuration,
@@ -1154,6 +1157,7 @@ def _create_cc_compile_actions(
             additional_include_scanning_roots = additional_include_scanning_roots,
             cc_compilation_context = cc_compilation_context,
             cc_toolchain = cc_toolchain,
+            cpp_modules_tools = cpp_modules_tools,
             compilation_unit_sources = compilation_unit_sources,
             module_interfaces_sources = module_interfaces_sources,
             configuration = configuration,

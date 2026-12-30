@@ -12,119 +12,68 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Internal rules and transitions for building C++20 modules tools without cycles."""
+"""Rules that build the C++20 modules tools without depending on them."""
 
-load("@bazel_features//:features.bzl", "bazel_features")
+load("//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE", "find_cc_toolchain")
+load("//cc/common:cc_common.bzl", "cc_common")
 
-_BoolFlagInfo = provider(
-    doc = "Internal boolean flag value provider.",
-    fields = ["value"],
+def _cpp_modules_tool_impl(ctx):
+    cc_toolchain = find_cc_toolchain(ctx, mandatory = False)
+    if not cc_toolchain:
+        # Builds that don't use modules must not require a C++ toolchain for the
+        # execution platform.
+        return []
+    feature_configuration = cc_common.configure_features(
+        ctx = ctx,
+        cc_toolchain = cc_toolchain,
+        requested_features = ctx.features,
+        unsupported_features = ctx.disabled_features,
+    )
+    _, compilation_outputs = cc_common.compile(
+        actions = ctx.actions,
+        name = ctx.label.name,
+        cc_toolchain = cc_toolchain,
+        feature_configuration = feature_configuration,
+        srcs = ctx.files.srcs,
+        private_hdrs = ctx.files.hdrs,
+        # A select() on //cc/compiler would depend on current_cc_toolchain, which
+        # can depend on the tools built with this rule.
+        user_compile_flags = ["/std:c++17", "/EHsc"] if cc_toolchain.compiler in ["msvc-cl", "clang-cl"] else ["-std=c++17", "-fexceptions"],
+    )
+    linking_outputs = cc_common.link(
+        actions = ctx.actions,
+        name = ctx.label.name,
+        cc_toolchain = cc_toolchain,
+        feature_configuration = feature_configuration,
+        compilation_outputs = compilation_outputs,
+    )
+    return [DefaultInfo(files = depset([linking_outputs.executable]))]
+
+# cc_binary depends on the C++20 modules tools, so they can't be built with it.
+cpp_modules_tool = rule(
+    implementation = _cpp_modules_tool_impl,
+    attrs = {
+        "srcs": attr.label_list(allow_files = [".cc"]),
+        "hdrs": attr.label_list(allow_files = [".h", ".hpp"]),
+    },
+    fragments = ["cpp"],
+    # use_cc_toolchain() also requests the tools built with this rule.
+    toolchains = [config_common.toolchain_type(CC_TOOLCHAIN_TYPE, mandatory = False)],
 )
 
-def _internal_bool_flag_impl(ctx):
-    return _BoolFlagInfo(value = ctx.build_setting_value)
+def _single_file(files):
+    return files[0] if files else None
 
-internal_bool_flag = rule(
-    implementation = _internal_bool_flag_impl,
-    build_setting = config.bool(flag = True),
+def _cpp_modules_tools_impl(ctx):
+    return [platform_common.ToolchainInfo(
+        aggregate_ddi = _single_file(ctx.files.aggregate_ddi),
+        generate_modmap = _single_file(ctx.files.generate_modmap),
+    )]
+
+cpp_modules_tools = rule(
+    implementation = _cpp_modules_tools_impl,
     attrs = {
-        "scope": attr.string(default = "universal"),
+        "aggregate_ddi": attr.label(cfg = "exec", allow_files = True, mandatory = True),
+        "generate_modmap": attr.label(cfg = "exec", allow_files = True, mandatory = True),
     },
 )
-
-def _disable_cpp_modules_feature(feature_list):
-    res = [f for f in feature_list if f != "cpp_modules"]
-    if "-cpp_modules" not in res:
-        res.append("-cpp_modules")
-    return res
-
-def _modules_tool_transition_impl(settings, _attr):
-    return {
-        "//cc/private/modules_tools:building_modules_tools": True,
-        "//command_line_option:features": _disable_cpp_modules_feature(
-            settings["//command_line_option:features"],
-        ),
-        "//command_line_option:host_features": _disable_cpp_modules_feature(
-            settings["//command_line_option:host_features"],
-        ),
-    }
-
-_modules_tool_transition = transition(
-    implementation = _modules_tool_transition_impl,
-    inputs = [
-        "//command_line_option:features",
-        "//command_line_option:host_features",
-    ],
-    outputs = [
-        "//cc/private/modules_tools:building_modules_tools",
-        "//command_line_option:features",
-        "//command_line_option:host_features",
-    ],
-)
-
-def _modules_tool_impl(ctx):
-    exe = ctx.executable.tool
-    return [DefaultInfo(files = depset([exe] if exe else []))]
-
-modules_tool = rule(
-    implementation = _modules_tool_impl,
-    attrs = {
-        "tool": attr.label(
-            cfg = _modules_tool_transition,
-            executable = True,
-        ),
-    },
-) if bazel_features.cc.cc_common_is_in_rules_cc else None
-
-def declare_modules_tools_routing(name):
-    """Declares build-setting flags and cycle-breaking module tool targets.
-
-    Args:
-        name: Name of the config_setting enabling modules_tools.
-    """
-    if bazel_features.cc.cc_common_is_in_rules_cc:
-        # Internal flag used by _modules_tool_transition to break the cc_toolchain ->
-        # modules_tools -> cc_toolchain dependency cycle. Uses scope = "universal"
-        # so its value survives cc_toolchain's cfg = "exec" transition even when
-        # --incompatible_exclude_starlark_flags_from_exec_config=true.
-        internal_bool_flag(
-            name = "building_modules_tools",
-            build_setting_default = False,
-            scope = "universal",
-        )
-
-        native.config_setting(
-            name = name,
-            flag_values = {":building_modules_tools": "false"},
-            values = {"experimental_cpp_modules": "true"},
-        )
-
-        modules_tool(
-            name = "aggregate-ddi-tool",
-            tool = select({
-                ":" + name: ":aggregate-ddi",
-                "//conditions:default": None,
-            }),
-            visibility = ["//visibility:public"],
-        )
-
-        modules_tool(
-            name = "generate-modmap-tool",
-            tool = select({
-                ":" + name: ":generate-modmap",
-                "//conditions:default": None,
-            }),
-            visibility = ["//visibility:public"],
-        )
-    else:
-        native.filegroup(
-            name = "aggregate-ddi-tool",
-            srcs = [],
-            visibility = ["//visibility:public"],
-        )
-
-        native.filegroup(
-            name = "generate-modmap-tool",
-            srcs = [],
-            visibility = ["//visibility:public"],
-        )

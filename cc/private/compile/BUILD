@@ -83,6 +83,8 @@ bzl_library(
         "//cc/common:semantics",
         "//cc/private:cc_info",
         "//cc/private:cc_internal",
+        "//cc/private:toolchain_types",
+        "//cc/private/modules_tools:find_cpp_modules_tools",
         "@bazel_skylib//lib:paths",
     ],
 )

@@ -20,6 +20,7 @@ load("//cc/common:semantics.bzl", cc_semantics = "semantics")
 # Loaded from //cc/private instead of //cc/common to avoid a load cycle through the compatibility
 # proxy, which loads //cc/private:cc_common.bzl, which loads this file.
 load("//cc/private:cc_info.bzl", "CcInfo")
+load("//cc/private/modules_tools:find_cpp_modules_tools.bzl", "find_cpp_modules_tools")
 
 ALL_COMPILE_ACTIONS = [
     ACTION_NAMES.c_compile,
@@ -168,6 +169,10 @@ def configure_features(
         language != "objcpp" and
         cc_toolchain._cc_info.compilation_context._module_map == None):
         all_unsupported_features_set.add(feature_names.MODULE_MAPS)
+
+    # Compiling with C++20 modules requires tools that not all rules request.
+    if not find_cpp_modules_tools(ctx):
+        all_unsupported_features_set.add(feature_names.CPP_MODULES)
 
     if cpp_configuration.force_pic():
         if feature_names.SUPPORTS_PIC in all_unsupported_features_set:

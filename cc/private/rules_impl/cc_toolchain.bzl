@@ -147,8 +147,6 @@ def _attributes(ctx):
         grep_includes_execution_platform = (
             None if semantics.is_bazel else _cc_internal.exec_group_execution_platform(ctx, "grep_includes")
         ),
-        aggregate_ddi = _single_file(ctx, "_aggregate_ddi"),
-        generate_modmap = _single_file(ctx, "_generate_modmap"),
         module_map = ctx.attr.module_map,
         module_map_artifact = _single_file(ctx, "module_map"),
         all_files_including_libc = depset(transitive = [all_files, _files(ctx, latebound_libc)]),
@@ -397,5 +395,5 @@ The label of the rule providing <code>cc_toolchain_config_info</code>.""",
             providers = [ToolConfigInfo],
         ),
         "_builtin_features": attr.label(default = "//cc/toolchains/features:all_builtin_features", providers = [FeatureSetInfo]),
-    } | semantics.cpp_modules_tools(),  # buildifier: disable=unsorted-dict-items
+    },  # buildifier: disable=unsorted-dict-items
 )

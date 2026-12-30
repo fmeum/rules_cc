@@ -53,7 +53,8 @@ https://github.com/bazelbuild/bazel/issues/7260 is flipped (and support for old
 Bazel version is not needed), it's enough to only keep the toolchain type.
 """
 
-load("//cc/private:toolchain_types.bzl", _CC_TOOLCHAIN_TYPE = "CC_TOOLCHAIN_TYPE")
+load("@bazel_features//:features.bzl", "bazel_features")
+load("//cc/private:toolchain_types.bzl", "CPP_MODULES_TOOLS_TOOLCHAIN_TYPE", _CC_TOOLCHAIN_TYPE = "CC_TOOLCHAIN_TYPE")
 
 CC_TOOLCHAIN_TYPE = _CC_TOOLCHAIN_TYPE
 CC_TOOLCHAIN_ATTRS = {
@@ -78,4 +79,7 @@ def use_cc_toolchain(mandatory = True):
     Returns:
       A list that can be used as the value for `rule.toolchains`.
     """
-    return [config_common.toolchain_type(CC_TOOLCHAIN_TYPE, mandatory = mandatory)]
+    toolchain_types = [config_common.toolchain_type(CC_TOOLCHAIN_TYPE, mandatory = mandatory)]
+    if bazel_features.cc.cc_common_is_in_rules_cc:
+        toolchain_types.append(config_common.toolchain_type(CPP_MODULES_TOOLS_TOOLCHAIN_TYPE, mandatory = False))
+    return toolchain_types

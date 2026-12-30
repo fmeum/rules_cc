@@ -128,20 +128,6 @@ def _get_experimental_link_static_libraries_once(ctx):
 def _check_cc_shared_library_tags(_ctx):
     pass
 
-def _cpp_modules_tools():
-    return {
-        "_aggregate_ddi": attr.label(
-            allow_files = True,
-            cfg = "exec",
-            default = Label("//cc/private/modules_tools:aggregate-ddi-tool"),
-        ),
-        "_generate_modmap": attr.label(
-            allow_files = True,
-            cfg = "exec",
-            default = Label("//cc/private/modules_tools:generate-modmap-tool"),
-        ),
-    }
-
 def _validate(_ctx, _rule_name):
     pass
 
@@ -195,7 +181,6 @@ semantics = struct(
     get_coverage_env = _get_coverage_env,
     get_nocopts_attr = _get_nocopts_attr,
     get_experimental_link_static_libraries_once = _get_experimental_link_static_libraries_once,
-    cpp_modules_tools = _cpp_modules_tools,
     check_cc_shared_library_tags = _check_cc_shared_library_tags,
     BUILD_INFO_TRANLATOR_LABEL = "@bazel_tools//tools/build_defs/build_info:cc_build_info",
     CC_PROTO_TOOLCHAIN = "@rules_cc//cc/proto:toolchain_type",

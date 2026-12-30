@@ -13,9 +13,8 @@
 # limitations under the License.
 
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
-load("//cc:cc_binary.bzl", "cc_binary")
 load("//cc:cc_library.bzl", "cc_library")
-load(":defs.bzl", "declare_modules_tools_routing")
+load(":defs.bzl", "cpp_modules_tool", "cpp_modules_tools")
 
 package(default_visibility = ["//cc:__subpackages__"])
 
@@ -69,14 +68,19 @@ cc_library(
     deps = [":common"],
 )
 
-cc_binary(
+cpp_modules_tool(
     name = "aggregate-ddi",
-    srcs = ["aggregate-ddi/main.cc"],
-    copts = _COPTS,
+    srcs = [
+        "aggregate-ddi/aggregate-ddi.cc",
+        "aggregate-ddi/main.cc",
+        "common/common.cc",
+    ],
+    hdrs = [
+        "aggregate-ddi/aggregate-ddi.h",
+        "common/common.h",
+        "common/json.hpp",
+    ],
     features = _FEATURES,
-    linkstatic = True,
-    visibility = ["//visibility:public"],
-    deps = [":aggregate-ddi-lib"],
 )
 
 cc_library(
@@ -92,24 +96,57 @@ cc_library(
     deps = [":common"],
 )
 
-cc_binary(
+cpp_modules_tool(
     name = "generate-modmap",
-    srcs = ["generate-modmap/main.cc"],
-    copts = _COPTS,
+    srcs = [
+        "common/common.cc",
+        "generate-modmap/generate-modmap.cc",
+        "generate-modmap/main.cc",
+    ],
+    hdrs = [
+        "common/common.h",
+        "common/json.hpp",
+        "generate-modmap/generate-modmap.h",
+    ],
     features = _FEATURES,
-    linkstatic = True,
-    visibility = ["//visibility:public"],
-    deps = [":generate-modmap-lib"],
 )
 
-declare_modules_tools_routing(
-    name = "modules_tools_enabled",
+config_setting(
+    name = "cpp_modules_enabled",
+    values = {"experimental_cpp_modules": "true"},
+)
+
+cpp_modules_tools(
+    name = "modules_tools",
+    aggregate_ddi = ":aggregate-ddi",
+    generate_modmap = ":generate-modmap",
+)
+
+toolchain_type(
+    name = "toolchain_type",
+    visibility = ["//visibility:public"],
+)
+
+toolchain(
+    name = "toolchain",
+    target_settings = [":cpp_modules_enabled"],
+    toolchain = ":modules_tools",
+    toolchain_type = ":toolchain_type",
 )
 
 bzl_library(
     name = "defs",
     srcs = ["defs.bzl"],
-    deps = ["@bazel_features//:features"],
+    deps = [
+        "//cc:find_cc_toolchain",
+        "//cc/common:cc_common",
+    ],
+)
+
+bzl_library(
+    name = "find_cpp_modules_tools",
+    srcs = ["find_cpp_modules_tools.bzl"],
+    deps = ["//cc/private:toolchain_types"],
 )
 
 filegroup(

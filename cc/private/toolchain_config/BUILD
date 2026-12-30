@@ -59,6 +59,7 @@ bzl_library(
         "//cc/common:feature_names",
         "//cc/common:semantics",
         "//cc/private:cc_info",
+        "//cc/private/modules_tools:find_cpp_modules_tools",
     ],
 )
 
